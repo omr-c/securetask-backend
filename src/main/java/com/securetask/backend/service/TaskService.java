@@ -1,10 +1,10 @@
 package com.securetask.backend.service;
 
-import com.securetask.backend.dto.TaskRequest;
 import com.securetask.backend.model.Task;
 import com.securetask.backend.model.User;
 import com.securetask.backend.repository.TaskRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -16,32 +16,45 @@ public class TaskService {
 
     private final TaskRepository taskRepository;
 
-    public Task createTask(TaskRequest request) {
-        User currentUser = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    // Metodo auxiliar para obtener el usuario autenticado
+    private User getCurrentUser() {
+        return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    }
 
-        Task task = Task.builder()
-                .title(request.getTitle())
-                .description(request.getDescription())
-                .status(request.getStatus())
-                .user(currentUser)
-                .build();
+    public List<Task> getTasksByUser() {
+        return taskRepository.findByUserId(getCurrentUser().getId());
+    }
+
+    public Task saveTask(Task task) {
+        task.setUser(getCurrentUser());
+        return taskRepository.save(task);
+    }
+
+    // UPDATE con validacion de dueño
+    public Task updateTask(Long id, Task details) {
+        Task task = taskRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Tarea no encontrada"));
+
+        // VALIDACION: ¿La tarea pertenece al usuario logueado?
+        if (!task.getUser().getId().equals(getCurrentUser().getId())) {
+            throw new AccessDeniedException("No tienes permiso para editar esta tarea");
+        }
+
+        task.setTitle(details.getTitle());
+        task.setDescription(details.getDescription());
+        task.setStatus(details.getStatus());
 
         return taskRepository.save(task);
     }
 
-    public List<Task> getAllMyTasks() {
-        User currentUser = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        return taskRepository.findByUser(currentUser);
-    }
-
+    // DELETE con validacion de dueño
     public void deleteTask(Long id) {
-        User currentUser = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         Task task = taskRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Tarea no encontrada"));
 
-        // Validacion de propiedad
-        if (!task.getUser().getId().equals(currentUser.getId())) {
-            throw new RuntimeException("No tienes permiso para borrar esta tarea");
+        // VALIDACION: ¿La tarea pertenece al usuario logueado?
+        if (!task.getUser().getId().equals(getCurrentUser().getId())) {
+            throw new AccessDeniedException("No tienes permiso para eliminar esta tarea");
         }
 
         taskRepository.delete(task);
