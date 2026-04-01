@@ -8,7 +8,8 @@ import java.util.Optional;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
-
-    // Metodo fundamental para buscar al usuario por su email durante el Login
     Optional<User> findByEmail(String email);
+
+    // NUEVO: Para validar si el email ya esta en uso
+    boolean existsByEmail(String email);
 }

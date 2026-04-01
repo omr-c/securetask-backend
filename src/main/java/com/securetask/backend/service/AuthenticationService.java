@@ -23,12 +23,18 @@ public class AuthenticationService {
     private final AuthenticationManager authenticationManager;
 
     public AuthenticationResponse register(RegisterRequest request) {
+        // 1. VALIDACION PREVENTIVA
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new RuntimeException("Error: Email is already in use!");
+        }
+
+        // 2. PROCESO NORMAL (Solo si no existe)
         var user = User.builder()
                 .firstName(request.getFirstName())
                 .lastName(request.getLastName())
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
-                .role(Role.USER) // Por defecto, todos son USER
+                .role(Role.USER)
                 .build();
 
         userRepository.save(user);
